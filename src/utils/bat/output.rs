@@ -2,7 +2,7 @@
 // src/output.rs
 // See src/utils/bat/LICENSE
 use std::ffi::OsString;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
@@ -85,7 +85,11 @@ impl OutputType {
         use self::PagingMode::*;
         Ok(match mode {
             Always => OutputType::try_pager(env, false, pager, config)?,
-            QuitIfOneScreen => OutputType::try_pager(env, true, pager, config)?,
+            // "auto" only pages when the output is a terminal: when delta's output is
+            // piped, starting a pager would write the pager's own output into the pipe.
+            QuitIfOneScreen if io::stdout().is_terminal() => {
+                OutputType::try_pager(env, true, pager, config)?
+            }
             Capture => OutputType::Capture,
             _ => OutputType::stdout(),
         })
@@ -252,5 +256,26 @@ delta is not an appropriate value for $PAGER \
         Some(p)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_auto_paging_does_not_start_a_pager_when_stdout_is_not_a_terminal() {
+        // cargo test captures stdout, so it is not a terminal here.
+        let output = OutputType::from_mode(
+            &DeltaEnv::default(),
+            PagingMode::QuitIfOneScreen,
+            Some("echo pager-started".to_string()),
+            &PagerCfg::default(),
+        )
+        .unwrap();
+        assert!(
+            matches!(output, OutputType::Stdout(_)),
+            "auto paging started a pager although stdout is not a terminal"
+        );
     }
 }
