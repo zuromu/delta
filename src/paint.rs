@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::sync::atomic::Ordering;
 use std::collections::HashMap;
 use std::io::Write;
 
@@ -330,7 +331,7 @@ impl<'p> Painter<'p> {
                 line.push_str(
                     #[allow(clippy::unnecessary_to_owned)]
                     &fill_style
-                        .paint(" ".repeat(config.available_terminal_width - text_width))
+                        .paint(" ".repeat(crate::options::set::ATOMIC_TERMINAL_WIDTH.load(Ordering::Relaxed) - text_width))
                         .to_string(),
                 );
             } else if line_is_empty {

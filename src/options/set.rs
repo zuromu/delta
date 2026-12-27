@@ -2,6 +2,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::convert::TryInto;
 use std::result::Result;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+// Static atomic that holds the current terminal width, updated on SIGWINCH.
+pub static ATOMIC_TERMINAL_WIDTH: AtomicUsize = AtomicUsize::new(0);
 
 use bat::assets::HighlightingAssets;
 use console::Term;
@@ -1211,10 +1215,13 @@ fn set_available_terminal_width(opt: &mut cli::Opt) {
     let term_stdout = Term::stdout();
     // If one extra character for e.g. `less --status-column` is required use "-1"
     // as an argument, also see #41, #10, #115 and #727.
-    opt.computed.available_terminal_width =
-        width_from_columns_env_var(&opt.env).unwrap_or_else(|| {
+    let initial_width = width_from_columns_env_var(&opt.env)
+        .unwrap_or_else(|| {
             crate::utils::workarounds::windows_msys2_width_fix(term_stdout.size(), &term_stdout)
         });
+    opt.computed.available_terminal_width = initial_width;
+    // Initialise the atomic with the starting width.
+    ATOMIC_TERMINAL_WIDTH.store(initial_width, Ordering::Relaxed);
 }
 
 /// Set the width that the side-by-side minimum width applies to: --width if it is a number,
