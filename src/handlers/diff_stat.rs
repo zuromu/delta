@@ -11,7 +11,8 @@ impl StateMachine<'_> {
     #[inline]
     fn test_diff_stat_line(&self) -> bool {
         (self.state == State::CommitMeta || self.state == State::Unknown)
-            && self.line.starts_with(' ')
+            && (self.line.starts_with(' ')
+                || DIFF_STAT_LINE_REGEX.is_match(&self.line))
     }
 
     pub fn handle_diff_stat_line(&mut self) -> std::io::Result<bool> {
@@ -40,7 +41,7 @@ impl StateMachine<'_> {
 // " src/config.rs |  2 ++"
 lazy_static! {
     static ref DIFF_STAT_LINE_REGEX: Regex =
-        Regex::new(r" ([^\| ][^\|]+[^\| ]) +(\| +[0-9]+ .+)").unwrap();
+        Regex::new(r" ?([^\| ][^\|]+[^\| ]) +(\| +[0-9]+ .+)").unwrap();
 }
 
 pub fn relativize_path_in_diff_stat_line(
